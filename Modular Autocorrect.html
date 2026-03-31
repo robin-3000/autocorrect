@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Posthuman Typewriter</title>
+  <style>
+    body {
+      font-family: monospace;
+      padding: 30px;
+      background: #f5f5f5;
+      max-width: 900px;
+      margin: auto;
+    }
+
+    textarea {
+      width: 100%;
+      height: 200px;
+      margin-top: 10px;
+      padding: 10px;
+      font-size: 16px;
+    }
+
+    input {
+      margin: 5px;
+      padding: 5px;
+    }
+
+    .rule {
+      background: #fff;
+      padding: 10px;
+      margin-bottom: 10px;
+      border: 1px solid #ccc;
+      position: relative;
+    }
+
+    .rule button {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+    }
+
+    .controls {
+      margin-bottom: 20px;
+    }
+
+    button {
+      margin: 5px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #ddd;
+    }
+  </style>
+</head>
+<body>
+
+<h2>Regeln</h2>
+
+<div class="controls">
+  <button onclick="addRule()">+ Regel hinzufügen</button>
+  <button onclick="loadExamples()">Beispiel-Regeln laden</button>
+  <button onclick="clearRules()">Alle löschen</button>
+  <button onclick="saveRules()">Regeln speichern</button>
+  <button onclick="loadRulesFromFile()">Regeln laden</button>
+  <input type="file" id="fileInput" style="display:none" onchange="importRules(event)">
+</div>
+
+<div id="rules"></div>
+
+<h2>Schreibfeld</h2>
+<textarea id="editor" placeholder="Schreib etwas..."></textarea>
+
+<script>
+const rulesContainer = document.getElementById("rules");
+const editor = document.getElementById("editor");
+
+// --- HELPERS ---
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function applyCase(original, replacement) {
+  if (original === original.toUpperCase()) {
+    return replacement.toUpperCase();
+  }
+  if (original[0] === original[0].toUpperCase()) {
+    return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+  }
+  return replacement;
+}
+
+// --- REGEL ERSTELLEN ---
+function addRule(fromVal = "", toVal = "", chanceVal = 70) {
+  const div = document.createElement("div");
+  div.className = "rule";
+
+  div.innerHTML = `
+    wenn: <input class="from" value="${fromVal}" placeholder="z.B. ich">
+    → ersetze durch: <input class="to" value="${toVal}" placeholder="z.B. wir,man">
+    chance: <input class="chance" value="${chanceVal}" size="3"> %
+    <button onclick="deleteRule(this)">löschen</button>
+  `;
+
+  rulesContainer.appendChild(div);
+}
+
+// --- REGEL LÖSCHEN ---
+function deleteRule(button) {
+  button.parentElement.remove();
+}
+
+// --- ALLE LÖSCHEN ---
+function clearRules() {
+  rulesContainer.innerHTML = "";
+}
+
+// --- BEISPIELE ---
+function loadExamples() {
+  clearRules();
+
+  addRule("ich", "wir,man", 70);
+  addRule("du", "man,jemand", 70);
+  addRule("ein", "zwei,mehrere,viele", 80);
+  addRule("eine", "zwei,mehrere,viele", 80);
+  addRule("ist", "war,bleibt", 50);
+  addRule("nicht", "kaum,nicht ganz,vielleicht nicht", 70);
+}
+
+// --- REGELN AUSLESEN ---
+function getRules() {
+  const rules = [];
+
+  document.querySelectorAll(".rule").forEach(rule => {
+    const from = rule.querySelector(".from").value.trim().toLowerCase();
+    const to = rule.querySelector(".to").value.split(",");
+    const chance = parseFloat(rule.querySelector(".chance").value) / 100;
+
+    if (from && to.length > 0) {
+      rules.push({ from, to, chance });
+    }
+  });
+
+  return rules;
+}
+
+// --- TRANSFORMATION ---
+function applyRules(word) {
+  const rules = getRules();
+  let w = word;
+
+  rules.forEach(rule => {
+    if (w.toLowerCase() === rule.from) {
+      if (Math.random() < rule.chance) {
+        let replacement = pick(rule.to).trim();
+        w = applyCase(word, replacement);
+      }
+    }
+  });
+
+  return w;
+}
+
+// --- INPUT ---
+editor.addEventListener("keyup", (e) => {
+  if (e.key === " " || e.key === "Enter") {
+    let text = editor.value;
+
+    let words = text.split(/\s+/);
+    let lastWord = words[words.length - 2];
+
+    if (!lastWord) return;
+
+    let transformed = applyRules(lastWord);
+
+    if (transformed !== lastWord) {
+      words[words.length - 2] = transformed;
+      editor.value = words.join(" ") + " ";
+    }
+  }
+});
+
+// --- SPEICHERN ---
+function saveRules() {
+  const rules = getRules();
+
+  const dataStr = JSON.stringify(rules, null, 2);
+  const blob = new Blob([dataStr], { type: "application/json" });
+
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "regeln.json";
+  a.click();
+}
+
+// --- LADEN BUTTON ---
+function loadRulesFromFile() {
+  document.getElementById("fileInput").click();
+}
+
+// --- IMPORT ---
+function importRules(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+    try {
+      const rules = JSON.parse(e.target.result);
+      applyImportedRules(rules);
+    } catch (err) {
+      alert("Fehler beim Laden der Regeln");
+    }
+  };
+
+  reader.readAsText(file);
+}
+
+// --- REGELN EINSETZEN ---
+function applyImportedRules(rules) {
+  clearRules();
+
+  rules.forEach(rule => {
+    addRule(
+      rule.from,
+      rule.to.join(","),
+      Math.round(rule.chance * 100)
+    );
+  });
+}
+</script>
+
+</body>
+</html>
