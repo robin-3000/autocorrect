@@ -39,6 +39,11 @@
       top: 10px;
     }
 
+    summary {
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
     .controls {
       margin-bottom: 20px;
     }
@@ -59,7 +64,7 @@
 <h2>Regeln</h2>
 
 <div class="controls">
-  <button onclick="addRule()">+ Regel hinzufügen</button>
+  <button onclick="addRule(); rulesBox.open = true;">+ Regel hinzufügen</button>
   <button onclick="loadExamples()">Beispiel-Regeln laden</button>
   <button onclick="clearRules()">Alle löschen</button>
   <button onclick="saveRules()">Regeln speichern</button>
@@ -67,7 +72,10 @@
   <input type="file" id="fileInput" style="display:none" onchange="importRules(event)">
 </div>
 
-<div id="rules"></div>
+<details id="rulesBox" open>
+  <summary>Regeln anzeigen</summary>
+  <div id="rules"></div>
+</details>
 
 <h2>Schreibfeld</h2>
 <textarea id="editor" placeholder="Schreib etwas..."></textarea>
@@ -75,6 +83,7 @@
 <script>
 const rulesContainer = document.getElementById("rules");
 const editor = document.getElementById("editor");
+const rulesBox = document.getElementById("rulesBox");
 
 // --- HELPERS ---
 function pick(arr) {
@@ -126,6 +135,7 @@ function loadExamples() {
   addRule("eine", "zwei,mehrere,viele", 80);
   addRule("ist", "war,bleibt", 50);
   addRule("nicht", "kaum,nicht ganz,vielleicht nicht", 70);
+  rulesBox.open = true;
 }
 
 // --- REGELN AUSLESEN ---
@@ -229,6 +239,9 @@ function applyImportedRules(rules) {
       Math.round(rule.chance * 100)
     );
   });
+
+  // geladene Regeln sind eingeklappt
+  rulesBox.open = false;
 }
 </script>
 
